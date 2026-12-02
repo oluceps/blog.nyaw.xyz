@@ -1,0 +1,12 @@
+I, Secia (https://github.com/oluceps), control the following domains:
+
+  nyaw.xyz
+  aeon.onl
+
+Each domain publishes a DNS TXT record:
+
+  ssh-fp=SHA256:p9Up+DxjcImivTYhsuQTlPhTIlYr2aHojF3YJRrWBtM
+
+This statement is signed with the SSHSIG key above (namespace "file").
+
+Date: 2026-11-26
