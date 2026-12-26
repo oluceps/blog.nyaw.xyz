@@ -1,0 +1,93 @@
+---
+date: 2026-10-11T07:44:57.946393371+08:00
+description: 偷美国国防部的段
+categories:
+  - 记录
+tags:
+  - fakeip
+  - proxy
+title: 让FakeIP不那么灵的小技巧
+---
+
+为了省一次 DNS 查询的 RTT，我参考 [Sukka 的 DNS 方案](https://blog.skk.moe/post/i-have-my-unique-dns-setup/)用上了 FakeIP，本地 DNS 先返回一个假地址，代理再把它映射回域名，不必先等真实 IP 的解析结果。但在生产环境里遇到了比较烦人的问题。
+
+
+FakeIP 常用<C>大量示例配置以及凭心而论的第一反应推荐</C>的类似 `198.18.0.0/15` 是基准测试专用地址。应用<C>比如misskey，在我的场景中</C>为了防止 SSRF，会默认拒绝访问私网、回环或特殊用途地址，于是在 fakeip 的环境下正常的外部请求也会被拦截。这个副作用在生产环境里不可接受而且难以排查，极其分散，我也不想为了代理关掉或者更改应用的 SSRF 防护配置，所以开始找另一类地址，一般检查库把它当作普通公网地址，但与真实业务冲突的机会尽量小。
+
+
+
+
+最初看中了美国国防部的几个 IPv4 `/8`<C>简直就是互联网大恶霸</C>，以为它们基本不路由<C>实际也确实如此，大部分不路由，而且我几乎不可能直连访问它们的服务</C>。但是 RIPEstat 的查询结果推翻了这个印象，不少网段其实已经由 AS749 或 AS721 宣告。
+
+下面是 2026-10-09 的查询结果<C>子段数指观测到的更具体前缀数量，可见率指能看到该前缀的 RIS 观测点数量</C>。
+
+| 段 | 宣告 AS | 子段数 | 可见率 |
+| --- | --- | --- | --- |
+| 28/8 | AS749 | 26 | 325/327 |
+| 11/8、22/8 | AS749 | ≥50 | 325/327 |
+| 21/8 | AS749 | 4 | 326/327 |
+| 26/8 | AS749 | 1 | 326/327 |
+| 29/8 | AS749 | 24 | 325/327 |
+| 30/8 | AS749 | 0 | 326/327 |
+| 33/8 | AS749 | 0 | 326/327 |
+| 55/8、214/8 | AS721 | ≥50 | 325/327 |
+| 215/8 | /8 本身没人宣告 | ≥50 | 0/327 |
+
+其中 `30.0.0.0/8` 和 `33.0.0.0/8`，在查询结果中只有覆盖整段的宣告，没有更具体的子段。我把 `30/8` 当作候选，虽然它是别人的公网地址，但是完全可以牺牲一点正确性换来一点方便性<C>毕竟fakeip也干了，脏脏的方案</C>。
+
+IPv6 fakeip 段则考虑 `2d00::/8`，它位于 `2000::/3` 全球单播地址空间内，但 [IANA 登记表](https://www.iana.org/assignments/ipv6-unicast-address-assignments/ipv6-unicast-address-assignments.xhtml)明确将它标为 `RESERVED` 未分配。值得一提的是可能有些检查库会把它归类为普通 `unicast` 而不是「非保留地址」，不过总比loopback强。
+
+感觉对于个人主机来说 IPv4 `/16`、IPv6 `/112` 各 65536 个地址就已经十分够用，可以在候选大段里随机选一个小池子：
+
+```python
+import ipaddress
+import secrets
+
+v4 = int(ipaddress.ip_address("30.0.0.0")) | (secrets.randbits(8) << 16)
+# IPv6 固定的是前 8 位，所以可以从 `2d00:…` 到 `2dff:…`，不一定以 `2d00:` 开头
+v6 = int(ipaddress.ip_address("2d00::")) | (secrets.randbits(104) << 16)
+
+print(ipaddress.ip_network((v4, 16)))
+print(ipaddress.ip_network((v6, 112)))
+```
+
+```bash
+# result
+30.153.0.0/16
+2dbb:df82:441e:96de:3a97:822b:e5e5:0/112
+```
+
+然后填进fakeip的 `inet*_range` 以 sing-box 1.14.0 为例:
+
+
+```json
+// ...
+{
+  "dns": {
+    // ...
+    "fakeip": {
+      "enabled": true,
+      "inet4_range": "30.153.0.0/16",  // [!code warning]
+      "inet6_range": "2dbb:df82:441e:96de:3a97:822b:e5e5:0/112"  // [!code warning]
+    }
+  }
+}
+```
+
+## 边界
+
+这个方法只适合自己控制的 FakeIP DNS 与 TUN 环境，假地址必须由代理接管，不能泄漏到公网也不能让不经过代理的应用访问。用了 `30/8` 的子段，就意味着代理无法再把该子段当作真实目的地址访问，不过反正本来就还没宣告 无所谓。
+
+选段前可以查 RIPEstat：
+
+```sh
+curl -fsS 'https://stat.ripe.net/data/routing-status/data.json?resource=30.0.0.0/8' \
+  | jq '.data | {origins, visibility, more_specifics}'
+```
+
+IPv6 同样可以查询 `2d00::/8`，安全起见可能还需要定期复查。。。
+
+
+<Update date="2026.12.18 10:20">
+我已经换成realip了，dns 开乐观缓存race一下速度没发现有可感知的下降。
+</Update>

@@ -1,0 +1,246 @@
+/* Article page layout. One DOM for all widths; the 900px switch is pure CSS,
+ * so SSR markup is already correct and nothing flips after hydration. */
+
+.post {
+	--post-measure: 728px; /* 680px text + 2 × 24px padding */
+	--post-gutter: 24px;
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	width: 100%;
+	max-width: 1280px;
+	margin: 0 auto;
+}
+
+.post-main {
+	width: 100%;
+	max-width: var(--post-measure);
+	margin: 0 auto;
+	padding: 0 var(--post-gutter) 80px;
+	min-width: 0;
+}
+
+.post-head {
+	padding-top: 12px;
+}
+
+.post-toc,
+.post-crumb-archive {
+	display: none;
+}
+
+.post-subbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin: 0 calc(-1 * var(--post-gutter)) 16px;
+	padding: 10px var(--post-gutter);
+	border-bottom: 1px solid var(--rule);
+}
+
+.post .font-serif-cjk,
+.post .font-serif-cjk > a.heading {
+	font-weight: 400;
+}
+
+.post .prose {
+	--un-prose-body: var(--ink-2);
+	--un-prose-headings: var(--ink-1);
+	--un-prose-bold: var(--ink-1);
+	--un-prose-links: var(--ink-1);
+}
+
+.post-title,
+.post .heading {
+	text-wrap: balance;
+	text-autospace: normal;
+	overflow-wrap: anywhere;
+}
+
+.post-desc,
+.post .prose :is(p, li) {
+	text-wrap: pretty;
+	text-autospace: normal;
+}
+
+.post .prose > p {
+	margin-block: 0 1em;
+}
+
+.post .prose blockquote p {
+	font: inherit;
+	margin-block: 0.5em;
+}
+
+.post .prose :is(h2, h3, h4) > div {
+	flex-shrink: 0;
+}
+
+.font-serif-cjk :is(.sidenote, [data-footnote-ref]) {
+	@apply font-sans;
+}
+
+.post-title {
+	margin: 8px 0;
+	font-size: clamp(26px, 4vw, 32px);
+	line-height: 1.3;
+	letter-spacing: -0.005em;
+}
+
+.post-desc {
+	@apply font-sans;
+	margin-bottom: 18px;
+}
+
+@media (max-width: 767px) {
+	/* The app wrapper already reserves 1/24 of the viewport on each side. */
+	.post {
+		--post-gutter: 8px;
+	}
+
+	.post .prose h2 {
+		font-size: 22px;
+	}
+
+	.post .prose h3 {
+		font-size: 19px;
+	}
+}
+
+@media (min-width: 900px) {
+	.post {
+		grid-template-columns: minmax(190px, 1fr) minmax(0, var(--post-measure)) minmax(60px, 1fr);
+	}
+
+	.post-main {
+		grid-column: 2;
+	}
+
+	.post-subbar {
+		display: none;
+	}
+
+	.post-head {
+		padding-top: 48px;
+	}
+
+	.post--toc .post-head {
+		padding-top: 110px;
+	}
+
+	.post-title {
+		margin: 12px 0 10px;
+	}
+
+	.post-crumb-archive {
+		display: contents;
+	}
+
+	.post-toc {
+		display: block;
+		grid-column: 1;
+		grid-row: 1;
+		width: 190px;
+		padding-left: 32px;
+	}
+}
+
+/* Narrow-screen TOC: a bottom sheet (popover) opened from the sub-bar. */
+.toc-sheet {
+	inset: auto 0 0;
+	width: auto;
+	max-width: none;
+	height: auto;
+	max-height: 70vh;
+	margin: 0;
+	padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
+	overflow-y: auto;
+	color: inherit;
+	background: var(--surface);
+	border: 0;
+	border-top: 1px solid var(--rule);
+	border-radius: 12px 12px 0 0;
+	box-shadow: var(--shadow-pop);
+	transform: translateY(100%);
+	transition:
+		transform var(--t-base) var(--ease-out),
+		overlay var(--t-base) allow-discrete,
+		display var(--t-base) allow-discrete;
+}
+
+.toc-sheet:not(:popover-open) {
+	display: none;
+}
+
+.toc-sheet:popover-open {
+	display: block;
+	transform: none;
+}
+
+@starting-style {
+	.toc-sheet:popover-open {
+		transform: translateY(100%);
+	}
+}
+
+.toc-sheet::backdrop {
+	background: rgb(0 0 0 / 0.18);
+}
+
+/*
+ * Footnotes (src/lib/rehype.ts repeats each note after its reference):
+ * tap-to-open inline notes on narrow screens, margin notes on wide ones.
+ */
+.sidenote {
+	display: none;
+}
+
+.sidenote-num {
+	margin-right: 0.4em;
+	font-family: "Geist Mono", ui-monospace, monospace;
+	font-size: 12px;
+	color: var(--accent-ink);
+}
+
+.sidenote.is-open {
+	display: inline;
+	margin: 0 0.15em;
+	font-size: 13px;
+	color: var(--ink-3);
+}
+
+.sidenote.is-open::before {
+	content: "〔";
+}
+
+.sidenote.is-open::after {
+	content: "〕";
+}
+
+@media (min-width: 1200px) {
+	.post {
+		--sidenote-w: 200px;
+		--sidenote-gap: 28px;
+	}
+
+	.sidenote,
+	.sidenote.is-open {
+		display: block;
+		float: right;
+		clear: right;
+		width: var(--sidenote-w);
+		margin: 0.35em calc(-1 * (var(--sidenote-w) + var(--sidenote-gap))) 0.9em 0;
+		font-size: 13px;
+		line-height: 1.6;
+		color: var(--ink-3);
+	}
+
+	.sidenote.is-open::before,
+	.sidenote.is-open::after {
+		content: none;
+	}
+
+	.post section[data-sidenotes] {
+		display: none;
+	}
+}

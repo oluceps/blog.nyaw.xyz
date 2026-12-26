@@ -1,0 +1,205 @@
+@import "./styles/transformer.css";
+@import "./styles/post.css";
+
+@font-face {
+    font-family: 'Wotfard';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 400;
+    src: local('Wotfard'), url('/wotfard-regular-webfont.woff2') format('woff2');
+    unicode-range:U+0000-007F;
+}
+
+@font-face {
+	font-family: 'Geist Mono';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/GeistMono-Regular.woff2') format('woff2');
+}
+@font-face {
+	font-family: 'Geist Mono';
+	font-style: normal;
+	font-weight: 500;
+	font-display: swap;
+	src: url('/fonts/GeistMono-Medium.woff2') format('woff2');
+}
+@font-face {
+	font-family: 'Geist Mono';
+	font-style: normal;
+	font-weight: 600;
+	font-display: swap;
+	src: url('/fonts/GeistMono-SemiBold.woff2') format('woff2');
+}
+@font-face {
+	font-family: 'Geist Mono';
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+	src: url('/fonts/GeistMono-Bold.woff2') format('woff2');
+}
+
+/*
+ * Design tokens — 纸本 × 节气.
+ * Semantic tokens are plain colors; palette scales hold "r g b" channels so
+ * UnoCSS opacity modifiers (bg-sprout-200/60) keep working. uno.config.ts only
+ * references these variables.
+ */
+:root {
+	color-scheme: only light;
+	--bg: #fbfaf6; --surface: #fff; --rule: #ebe9e1;
+	--ink-1: #2a2a28; --ink-2: #4a4a48; --ink-3: #72726c; /* 4.63:1 on --bg */
+	--accent: #6f9052; --accent-ink: #55713f; --accent-soft: #e4ecdb;
+	--spring: #b5caa0; --summer: #f17c67; --autumn: #b7b0d5; --winter: #92cace;
+	--selection: #566253;
+	--code-bg: #faf9f5; --code-ink: #393a34; /* vitesse-light */
+	--shadow-pop: 0 6px 18px rgb(0 0 0 / 0.06);
+
+	--ease-out: cubic-bezier(.32,.72,0,1);
+	--ease-spring: cubic-bezier(.34,1.56,.64,1);
+	--t-fast: 140ms; --t-base: 240ms; --t-slow: 480ms;
+
+	--sprout-50: 243 246 239; --sprout-100: 228 236 219; --sprout-200: 204 218 188; --sprout-300: 181 202 160; --sprout-400: 141 171 112; --sprout-500: 111 144 82; --sprout-600: 85 113 63; --sprout-700: 67 88 51; --sprout-800: 57 71 45; --sprout-900: 49 62 41; --sprout-950: 24 32 19;
+	--chill-50: 242 249 249; --chill-200: 191 224 226; --chill-300: 146 202 206;
+	--ouchi-50: 248 247 251; --ouchi-300: 208 205 229; --ouchi-400: 183 176 213; --ouchi-500: 155 144 194; --ouchi-600: 135 118 177;
+	--cerise-50: 254 242 244; --cerise-100: 253 230 233; --cerise-200: 251 208 217; --cerise-300: 247 170 185; --cerise-400: 242 122 147; --cerise-500: 230 63 102; --cerise-700: 178 30 75; --cerise-900: 128 27 64;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+
+/* Route changes (src/lib/view-transitions.ts): short and light. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+	animation-duration: var(--t-base);
+	animation-timing-function: var(--ease-out);
+}
+
+/* Reading progress, driven by the page scroll; hidden where unsupported. */
+.read-progress {
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 50;
+	height: 2px;
+	background: var(--rule);
+}
+
+.read-progress > span {
+	display: block;
+	height: 100%;
+	background: var(--accent);
+	transform: scaleX(0);
+	transform-origin: left;
+	animation: read-progress linear both;
+	animation-timeline: scroll(root);
+}
+
+@keyframes read-progress {
+	to { transform: scaleX(1); }
+}
+
+@supports not (animation-timeline: scroll()) {
+	.read-progress { display: none; }
+}
+
+/* Keyboard focus on a folded code block's (visually hidden) toggle shows on its label (Mdx.tsx). */
+.code-fold:focus-visible ~ div > label {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* Home list: first visit only, the first few rows rise in (Arti.tsx sets --i). */
+.arti-enter [style*="--i"] {
+	animation: arti-rise var(--t-slow) var(--ease-out) both;
+	animation-delay: calc(var(--i) * 25ms);
+}
+
+@keyframes arti-rise {
+	from { opacity: 0.65; transform: translateY(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.arti-enter [style*="--i"] { animation: none; }
+}
+
+@layer base {
+	img {
+		@apply rounded-xl;
+	}
+}
+*::selection {
+	background-color: var(--selection);
+	color: #fff;
+}
+
+html {
+	@apply scrollbar scrollbar-rounded
+}
+
+body {
+	background-color: var(--bg);
+	color: var(--ink-1);
+}
+
+.article-title-link {
+	position: relative;
+	text-autospace: normal;
+}
+
+.mdx-code {
+	text-autospace: no-autospace;
+}
+
+:not(pre) > .mdx-code {
+	@apply bg-sprout-100 px-1 pt-0.5 text-sprout-950 rounded-sm font-medium leading-tight;
+	overflow-wrap: anywhere;
+	box-decoration-break: clone;
+}
+
+.article-title-link::after {
+	position: absolute;
+	bottom: -0.125rem;
+	left: 0;
+	width: 100%;
+	height: 1px;
+	background-color: var(--accent);
+	content: "";
+	transform: scaleX(0);
+	transform-origin: right;
+	transition: transform var(--t-base) var(--ease-out);
+}
+
+.article-title-link:hover::after,
+.article-title-link:focus-visible::after,
+.group:has(.article-desc-link:hover) .article-title-link::after {
+	transform: scaleX(1);
+	transform-origin: left;
+}
+
+/* hack for webkit, bar as gutter */
+@media screen and (-webkit-min-device-pixel-ratio:0) {
+  html {
+    overflow-y: scroll;
+  }
+}
+
+
+.squircle {
+  mask-image: paint(squircle);
+  --squircle-smooth: 0.3;
+  --squircle-radius: 6px;
+}
+
+@layer utilities {
+	.heading {
+		@apply shadow-none text-ink !important;
+		line-height: 1.4;
+	}
+
+	.heading:hover::after {
+		@apply opacity-80 text-sprout-400;
+		content: " #";
+	}
+}
